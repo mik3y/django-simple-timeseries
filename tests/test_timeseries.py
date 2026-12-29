@@ -105,6 +105,15 @@ class TimeseriesTestCase(unittest.TestCase):
         self.assertEqual(datetime(2020, 1, 1, 2, 30, tzinfo=UTC), self.ts.normalize(local))
         self.assertEqual(self.ts.normalize(local.astimezone(UTC)), self.ts.normalize(local))
 
+    def test_naive_saved_start_can_be_used_to_append_samples(self):
+        series = Timeseries.from_object(
+            {"v": 1, "start": "2020-01-01T02:30:00", "max": 5, "res": 5, "data": [1.0]}
+        )
+        self.assertTrue(series.has_a_current_sample(when=self.now))
+        later = self.now + timedelta(seconds=5)
+        self.assertEqual(Timeseries.RESULT_ADDED, series.add(2.0, when=later))
+        self.assertEqual([(self.now, 1.0), (later, 2.0)], list(series.iter_points()))
+
     def test_from_object_malformed(self):
         """Any malformed serialized object raises ValueError, never KeyError etc."""
         bad_objects = [

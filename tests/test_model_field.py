@@ -2,7 +2,7 @@ import json
 from datetime import UTC, datetime
 
 from django.core import serializers
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from freezegun import freeze_time
 
 from django_simple_timeseries.models import TimeseriesField
@@ -84,6 +84,28 @@ class TimeseriesFieldTests(TestCase):
                 "start": "2021-04-03T00:00:00+00:00",
             },
             o.ts1.to_object(),
+        )
+
+    @override_settings(USE_TZ=False)
+    def test_records_and_reloads_samples_without_django_timezones(self):
+        with freeze_time("2021-04-03T02:30:01Z"):
+            obj = BasicModel()
+            self.assertEqual(Timeseries.RESULT_SHIFTED, obj.ts2.add(1.0))
+            obj.save()
+            obj.refresh_from_db()
+            self.assertTrue(obj.ts2.has_a_current_sample())
+
+        with freeze_time("2021-04-03T02:30:06Z"):
+            self.assertEqual(Timeseries.RESULT_ADDED, obj.ts2.add(2.0))
+            obj.save()
+            obj.refresh_from_db()
+
+        self.assertEqual(
+            [
+                (datetime(2021, 4, 3, 2, 30, tzinfo=UTC), 1.0),
+                (datetime(2021, 4, 3, 2, 30, 5, tzinfo=UTC), 2.0),
+            ],
+            list(obj.ts2.iter_points()),
         )
 
     def test_serialization(self):
