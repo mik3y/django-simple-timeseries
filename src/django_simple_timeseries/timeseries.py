@@ -2,8 +2,6 @@ import datetime
 import json
 import math
 
-from django.utils import timezone
-
 
 def parse_isodate(s):
     return datetime.datetime.fromisoformat(s)
@@ -21,7 +19,8 @@ class Timeseries:
     from it, which is what keeps the serialized form small.
 
     Arguments:
-        start_time: The datetime of the first bucket. Defaults to the current time.
+        start_time: The datetime of the first bucket. Naive datetimes are assumed
+            to be in UTC. Defaults to the current time in UTC.
         data_points: Initial vector of values. Defaults to an empty series.
         max_points: Maximum number of buckets to retain.
         resolution_seconds: The width of each bucket, in seconds.
@@ -47,7 +46,10 @@ class Timeseries:
         max_points=20 * 24,
         resolution_seconds=300,
     ):
-        self.start_time = start_time or timezone.now()
+        start_time = start_time or datetime.datetime.now(datetime.UTC)
+        if start_time.tzinfo is None:
+            start_time = start_time.replace(tzinfo=datetime.UTC)
+        self.start_time = start_time
         self.data_points = data_points if data_points is not None else []
         self.max_points = max_points
         self.resolution = datetime.timedelta(seconds=resolution_seconds)
@@ -116,7 +118,7 @@ class Timeseries:
         In other words, whether calling `add` at time `when` would replace the latest
         value rather than record a new one. `when` defaults to the current time.
         """
-        when = when or timezone.now()
+        when = when or datetime.datetime.now(datetime.UTC)
         if not len(self.data_points):
             return False
         return self.end_time == self.normalize(when)
@@ -148,7 +150,7 @@ class Timeseries:
 
         Raises `ValueError` if `when` is older than the most recent sample.
         """
-        when = self.normalize(when or timezone.now())
+        when = self.normalize(when or datetime.datetime.now(datetime.UTC))
         current_sample_time = self.end_time
         distance_in_samples = math.floor((when - current_sample_time) / self.resolution)
 

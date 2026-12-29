@@ -20,7 +20,8 @@ from it, which is what keeps the serialized form small.
 
 **Arguments**:
 
-- `start_time` - The datetime of the first bucket. Defaults to the current time.
+- `start_time` - The datetime of the first bucket. Naive datetimes are assumed
+  to be in UTC. Defaults to the current time in UTC.
 - `data_points` - Initial vector of values. Defaults to an empty series.
 - `max_points` - Maximum number of buckets to retain.
 - `resolution_seconds` - The width of each bucket, in seconds.
